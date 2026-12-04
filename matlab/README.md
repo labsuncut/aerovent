@@ -12,9 +12,11 @@ makes no compliance claim. All numbers are simulated, not measured.
 | --- | --- |
 | `aerovent_config.m` | Every model parameter with unit and provenance (source / proposed / assumed) |
 | `aerovent_physics.m` | The formulas: airflow, fan operating point, room pressure, dust and temperature balance, filter loading, fan power, energy economics, seeded random numbers |
-| `aerovent_run.m` | The full simulation: plant physics, sensors, 11-state controller, alarms, energy records |
+| `aerovent_engine.m` | The simulation engine, one 0.5 s step at a time: plant physics, sensors, 11-state controller, alarms, energy records |
+| `aerovent_run.m` | Runs the engine through a scripted list of events and returns the results |
+| `aerovent_live.m` | Live window: the simulation keeps running and you control it with buttons |
+| `aerovent_demo.m` | Simulates one working day (07:00-17:00) and plots six panels |
 | `aerovent_check.m` | Checks MATLAB against the web application and prints PASS / FAIL |
-| `aerovent_demo.m` | Runs one crusher cycle and plots it |
 | `aerovent_reference.csv` | Numbers written by the web application's own engine for the check run |
 
 ## Run it in MATLAB Online
@@ -22,8 +24,9 @@ makes no compliance claim. All numbers are simulated, not measured.
 ```matlab
 unzip('https://github.com/labsuncut/aerovent/archive/refs/heads/main.zip')
 cd aerovent-main/matlab
-aerovent_check
-aerovent_demo
+aerovent_check     % PASS / FAIL against the web application
+aerovent_demo      % one working day, six graphs
+aerovent_live      % live window with controls; close it to get >> back
 ```
 
 ## What the check does
@@ -58,8 +61,8 @@ out.summary
 
 ## Not ported
 
-The user interface, the alarm log records and reason texts, and the remaining-filter-life
-estimate. A value that is "not determinable" (`null` in the web application) is `NaN` here.
+The web screens (MATLAB has its own live window instead), the alarm log records and reason
+texts, and the remaining-filter-life estimate. A value that is "not determinable" (`null` in the web application) is `NaN` here.
 
 ## Keeping the two in step
 
