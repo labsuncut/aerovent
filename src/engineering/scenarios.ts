@@ -1,0 +1,236 @@
+import type { Scenario, ScenarioEvent } from '../types';
+
+const e = (t: number, en: string, ar: string, rest: Omit<ScenarioEvent, 't' | 'note'> = {}): ScenarioEvent => ({ t, note: { en, ar }, ...rest });
+
+const enter = (t = 8, n = 1): ScenarioEvent =>
+  e(t, `${n} person(s) enter. The motion sensor reports activity, so the controller raises general ventilation to the 12 ACH target.`, `دخول ${n} شخص. حساس الحركة يرصد النشاط فيرفع المتحكم التهوية العامة إلى الهدف 12 تبديلة/ساعة.`, { set: { occupants: n } });
+
+const startCrusher = (t = 25): ScenarioEvent =>
+  e(
+    t,
+    'Operator requests a crusher start. The hood damper opens and the fan ramps up. Start permission is withheld until hood velocity, general airflow, room pressure and fan feedback are all proven.',
+    'المشغّل يطلب تشغيل الكسارة. يُفتح خانق الهود وتتسارع المروحة. يُحجب إذن التشغيل حتى يثبت تحقق سرعة الهود والتدفق العام وضغط الغرفة وتغذية المروحة الراجعة.',
+    { set: { crusherRequest: true } },
+  );
+
+export const SCENARIOS: Scenario[] = [
+  {
+    id: 'empty',
+    index: 1,
+    name: { en: 'Empty laboratory', ar: 'مختبر فارغ' },
+    summary: { en: 'No people, no crushing. Shows what the system does when nothing is happening.', ar: 'لا أشخاص ولا تكسير. يوضح سلوك النظام عند غياب النشاط.' },
+    expect: { en: 'Standby ventilation at a reduced rate — never stopped. Room stays negative.', ar: 'تهوية استعداد بمعدل مخفّض — دون إيقاف. تبقى الغرفة تحت ضغط سالب.' },
+    events: [
+      e(0, 'Start-up self-test: the fan ramps to the standby setpoint and the controller waits for airflow, pressure and fan feedback to be proven.', 'فحص ذاتي عند البدء: تتسارع المروحة إلى نقطة الاستعداد وينتظر المتحكم إثبات التدفق والضغط وتغذية المروحة.'),
+      e(12, 'No motion detected. The source proposes either 20 % speed or switching off when idle. Neither is validated, so the simulator holds a reduced standby rate instead of stopping: absence of motion alone does not prove the air is clean.', 'لا حركة. يقترح المستند إما 20% من السرعة أو الإيقاف عند غياب النشاط، وكلاهما غير مُتحقق منه؛ لذلك يُبقي المحاكي تهوية استعداد مخفّضة بدل الإيقاف، فغياب الحركة وحده لا يثبت نظافة الهواء.'),
+      e(60, 'Compare fan power with the constant-speed baseline in the Energy view: this is where demand-responsive operation saves energy.', 'قارن قدرة المروحة بالنظام المرجعي ثابت السرعة في صفحة الطاقة: هنا يتحقق الوفر من التشغيل حسب الطلب.'),
+    ],
+  },
+  {
+    id: 'personnel',
+    index: 2,
+    name: { en: 'Personnel entering', ar: 'دخول العاملين' },
+    summary: { en: 'People walk in, stay, then leave.', ar: 'يدخل أشخاص، يمكثون ثم يغادرون.' },
+    expect: { en: 'Standby → Occupied at 12 ACH. Returns to standby only after the unoccupied delay.', ar: 'من الاستعداد إلى الإشغال عند 12 تبديلة/ساعة، والعودة للاستعداد فقط بعد مهلة عدم الإشغال.' },
+    events: [
+      e(0, 'System starts in an empty room.', 'يبدأ النظام والغرفة فارغة.'),
+      enter(15, 2),
+      e(120, 'Everyone leaves. Ventilation does not drop immediately: motion must be absent for the full unoccupied delay first (hysteresis prevents rapid cycling).', 'يغادر الجميع. لا تنخفض التهوية فوراً: يجب غياب الحركة طوال مهلة عدم الإشغال (التخلف يمنع التذبذب السريع).', { set: { occupants: 0 } }),
+      e(185, 'Delay elapsed with no motion → reduced standby ventilation.', 'انقضت المهلة دون حركة ← تهوية الاستعداد المخفّضة.'),
+    ],
+  },
+  {
+    id: 'crusher',
+    index: 3,
+    name: { en: 'Normal crusher operation', ar: 'تشغيل الكسارة الاعتيادي' },
+    summary: { en: 'A full crushing cycle: pre-start proving, active extraction, purge.', ar: 'دورة تكسير كاملة: إثبات قبل التشغيل، سحب فعّال، ثم تطهير.' },
+    expect: { en: 'Permission only after extraction is proven. Dust is captured at the hood. Purge runs after the crusher stops.', ar: 'الإذن فقط بعد إثبات السحب. يُلتقط الغبار عند الهود. يعمل التطهير بعد توقف الكسارة.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      startCrusher(),
+      e(45, 'Extraction proven → simulated start permission granted → crusher runs. Dust is generated at the crusher; most is captured at the hood and sent to the three filter stages.', 'ثبت السحب ← مُنح إذن التشغيل المحاكى ← تعمل الكسارة. يتولد الغبار عند الكسارة ويُلتقط معظمه عند الهود ويُرسل إلى مراحل الفلترة الثلاث.'),
+      e(200, 'Operator stops the crusher. The hood stays open and ventilation continues for the post-operation purge.', 'المشغّل يوقف الكسارة. يبقى الهود مفتوحاً وتستمر التهوية لتطهير ما بعد التشغيل.', { set: { crusherRequest: false } }),
+      e(330, 'Purge complete → back to occupied ventilation.', 'اكتمل التطهير ← العودة إلى تهوية الإشغال.'),
+    ],
+  },
+  {
+    id: 'dust',
+    index: 4,
+    name: { en: 'Elevated dust generation', ar: 'ارتفاع توليد الغبار' },
+    summary: { en: 'A dusty sample multiplies emission while crushing.', ar: 'عيّنة مغبرة تضاعف الانبعاث أثناء التكسير.' },
+    expect: { en: 'Dust rises past the demo warning → Elevated demand → higher airflow → dust falls. Mode returns only after a hold time.', ar: 'يرتفع الغبار فوق حد التحذير ← طلب مرتفع ← تدفق أعلى ← ينخفض الغبار. العودة بعد زمن تثبيت.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      startCrusher(),
+      e(70, 'Dust generation ×8. Room dust concentration climbs because more dust escapes capture.', 'توليد الغبار ×8. يرتفع تركيز الغبار في الغرفة لأن كمية أكبر تفلت من الالتقاط.', { set: { dustGenMultiplier: 8 } }),
+      e(150, 'Dust above the demo warning threshold → the controller boosts general ventilation and hood flow (safety takes priority over energy).', 'الغبار فوق حد التحذير التوضيحي ← يرفع المتحكم التهوية العامة وتدفق الهود (السلامة قبل الطاقة).'),
+      e(260, 'Generation back to normal. The elevated mode is held until readings stay below 80 % of the threshold for 30 s.', 'عاد التوليد لطبيعته. يُحتفظ بالوضع المرتفع حتى تبقى القراءات تحت 80% من الحد لمدة 30 ثانية.', { set: { dustGenMultiplier: 1 } }),
+    ],
+  },
+  {
+    id: 'temperature',
+    index: 5,
+    name: { en: 'Rising temperature', ar: 'ارتفاع الحرارة' },
+    summary: { en: 'An extra heat load warms the room.', ar: 'حمل حراري إضافي يسخّن الغرفة.' },
+    expect: { en: 'Temperature warning → ventilation boost. Shows the "read climate data → adjust speed" logic of the source flowchart.', ar: 'تحذير حرارة ← زيادة التهوية. يوضح منطق «قراءة المناخ ← تعديل السرعة» في مخطط المستند.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(8, 2),
+      e(30, 'A 6 kW heat load is switched on (equipment). Room temperature starts to rise.', 'تشغيل حمل حراري 6 كيلوواط (معدات). تبدأ حرارة الغرفة بالارتفاع.', { set: { extraHeatKw: 6 } }),
+      e(340, 'When the demo temperature threshold is passed the controller boosts airflow, which removes more heat.', 'عند تجاوز حد الحرارة التوضيحي يرفع المتحكم التدفق فتُزال حرارة أكثر.'),
+      e(560, 'Heat load removed. Temperature recovers and the boost is released after the hold time.', 'إزالة الحمل الحراري. تتعافى الحرارة ويُلغى الرفع بعد زمن التثبيت.', { set: { extraHeatKw: 0 } }),
+    ],
+  },
+  {
+    id: 'filterLoading',
+    index: 6,
+    name: { en: 'Progressive filter loading', ar: 'تحميل الفلاتر التدريجي' },
+    summary: { en: 'Filter loading is accelerated so weeks of dust arrive in minutes.', ar: 'تسريع تحميل الفلاتر لتصل أسابيع من الغبار خلال دقائق.' },
+    expect: { en: 'Filter pressure drop rises, the VFD speeds up to hold airflow, fan power increases.', ar: 'يرتفع فرق الضغط عبر الفلاتر، يزيد مغير التردد السرعة للحفاظ على التدفق، وترتفع قدرة المروحة.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      startCrusher(),
+      e(50, 'Filter loading accelerated ×600 (demonstration). Watch filter ΔP in the Maintenance view.', 'تسريع تحميل الفلاتر ×600 (توضيحي). راقب فرق ضغط الفلاتر في صفحة الصيانة.', { set: { filterLoadAccel: 600 } }),
+      e(120, 'As resistance grows the same fan speed moves less air. The airflow trim raises the speed command to compensate — at a cubic cost in power.', 'مع ازدياد المقاومة تحرّك السرعة نفسها هواءً أقل. يرفع تصحيح التدفق أمر السرعة للتعويض — بتكلفة تكعيبية في القدرة.'),
+      e(330, 'Estimated loading passes 85 % → maintenance notification (warning). Operation continues.', 'التحميل المقدّر يتجاوز 85% ← إشعار صيانة (تحذير). يستمر التشغيل.'),
+      e(420, 'If nobody acts, the filter approaches full blockage: a critical alarm removes the crusher permission. The 85 % notification exists to prevent exactly this.', 'إن لم يتصرف أحد يقترب الفلتر من الانسداد التام: إنذار حرج يسحب إذن الكسارة. إشعار 85% موجود لمنع ذلك تحديداً.'),
+    ],
+  },
+  {
+    id: 'filterMaint',
+    index: 7,
+    name: { en: 'Filter maintenance threshold', ar: 'حد صيانة الفلتر' },
+    summary: { en: 'Filters start at 78 % and reach the proposed 85 % notification.', ar: 'تبدأ الفلاتر عند 78% وتبلغ حد الإشعار المقترح 85%.' },
+    expect: { en: 'Maintenance warning at 85 %. Replacing the element (crusher stopped) clears it.', ar: 'تحذير صيانة عند 85%. استبدال العنصر (والكسارة متوقفة) يزيله.' },
+    events: [
+      e(0, 'Scenario preset: filters pre-loaded to 78 %.', 'إعداد السيناريو: الفلاتر محمّلة مسبقاً إلى 78%.', { command: { type: 'preloadFilters', fraction: 0.78 }, set: { filterLoadAccel: 120 } }),
+      enter(),
+      startCrusher(),
+      e(185, 'Estimated loading (from ΔP and measured flow) crosses 85 % → maintenance notification. This is a warning, not a trip: ventilation continues.', 'التحميل المقدّر (من فرق الضغط والتدفق المقاس) يتجاوز 85% ← إشعار صيانة. هذا تحذير وليس فصلاً: تستمر التهوية.'),
+      e(200, 'Operator stops the crusher to allow maintenance.', 'المشغّل يوقف الكسارة للسماح بالصيانة.', { set: { crusherRequest: false, filterLoadAccel: 1 } }),
+      e(340, 'Pre-filter and HEPA elements replaced (simulated). Loading returns to zero and the warning clears by itself.', 'استبدال عنصري الفلتر الأولي وHEPA (محاكاة). يعود التحميل للصفر ويزول التحذير تلقائياً.', { command: { type: 'replaceFilter', filter: 'prefilter' } }),
+      e(341, 'HEPA element replaced.', 'تم استبدال عنصر HEPA.', { command: { type: 'replaceFilter', filter: 'hepa' } }),
+    ],
+  },
+  {
+    id: 'reducedAirflow',
+    index: 8,
+    name: { en: 'Reduced airflow', ar: 'انخفاض التدفق' },
+    summary: { en: 'A duct becomes progressively obstructed.', ar: 'انسداد تدريجي في القناة.' },
+    expect: { en: 'First the VFD compensates. Then it saturates: hood velocity is no longer proven → permission removed → fault.', ar: 'أولاً يعوّض مغير التردد، ثم يتشبع: لا تعود سرعة الهود مثبتة ← يُسحب الإذن ← عطل.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      startCrusher(),
+      e(70, 'Duct starts to clog (12 % obstructed).', 'تبدأ القناة بالانسداد (12%).', { set: { ductObstruction: 0.12 } }),
+      e(90, 'Obstruction 22 %. The airflow trim raises fan speed and holds the flow: no alarm, but more power.', 'انسداد 22%. يرفع تصحيح التدفق سرعة المروحة ويحافظ على التدفق: لا إنذار لكن قدرة أعلى.', { set: { ductObstruction: 0.22 } }),
+      e(110, 'Obstruction 30 %. Still compensated — compare fan command and power with a minute ago.', 'انسداد 30%. ما زال التعويض ناجحاً — قارن أمر المروحة والقدرة بما كانا قبل دقيقة.', { set: { ductObstruction: 0.3 } }),
+      e(150, 'Obstruction 62 %. The fan reaches 100 % and still cannot deliver the hood velocity.', 'انسداد 62%. تبلغ المروحة 100% ولا تستطيع تحقيق سرعة الهود.', { set: { ductObstruction: 0.62 } }),
+      e(160, 'Hood velocity below 90 % of target for longer than the loss delay → simulated permission removed, crusher stops, fault latched.', 'سرعة الهود أقل من 90% من الهدف لأطول من مهلة الفقد ← يُسحب الإذن المحاكى، تتوقف الكسارة، ويُثبَّت العطل.'),
+    ],
+  },
+  {
+    id: 'pressure',
+    index: 9,
+    name: { en: 'Room-pressure deviation', ar: 'انحراف ضغط الغرفة' },
+    summary: { en: 'Supply air drifts high, eroding the exhaust/supply offset.', ar: 'ينحرف هواء التزويد للأعلى فيتآكل الفرق بين السحب والتزويد.' },
+    expect: { en: 'Room pressure leaves the −12…−5 Pa band → warning after a delay. Clears when the balance is restored.', ar: 'يخرج ضغط الغرفة عن نطاق −12…−5 باسكال ← تحذير بعد مهلة، ويزول عند استعادة التوازن.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      e(40, 'Supply airflow +120 m³/h (e.g. a supply damper drifting open). Fan speed is unchanged, yet the room becomes less negative: pressure follows the airflow balance, not fan speed.', 'تدفق التزويد +120 م³/س (مثلاً انحراف خانق التزويد). سرعة المروحة لم تتغير ومع ذلك يقل الضغط السالب: الضغط يتبع توازن التدفق لا سرعة المروحة.', { set: { supplyBiasM3h: 120 } }),
+      e(60, 'Outside the band for longer than the alarm delay → pressure warning.', 'خارج النطاق لأطول من مهلة الإنذار ← تحذير ضغط.'),
+      e(170, 'Balance restored. The warning clears on its own (non-latching).', 'استُعيد التوازن. يزول التحذير تلقائياً (غير مثبَّت).', { set: { supplyBiasM3h: 0 } }),
+    ],
+  },
+  {
+    id: 'fanFailure',
+    index: 10,
+    name: { en: 'Fan failure', ar: 'عطل المروحة' },
+    summary: { en: 'The exhaust fan stops while the crusher is running.', ar: 'تتوقف مروحة السحب أثناء عمل الكسارة.' },
+    expect: { en: 'Feedback no longer follows the command → fault. Permission removed. Dust and pressure show the consequences.', ar: 'التغذية الراجعة لا تتبع الأمر ← عطل. يُسحب الإذن. يُظهر الغبار والضغط العواقب.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      startCrusher(),
+      e(90, 'Fan fails. The commanded speed stays high but the measured speed falls — this mismatch, not the command, is what the controller trusts.', 'تتعطل المروحة. يبقى الأمر مرتفعاً لكن السرعة المقاسة تهبط — هذا التباين، لا الأمر، هو ما يثق به المتحكم.', { set: { fanFault: true } }),
+      e(100, 'Critical alarms latch, simulated crusher permission is removed. Room pressure rises toward zero: containment is lost.', 'تُثبَّت الإنذارات الحرجة ويُسحب إذن الكسارة المحاكى. يرتفع ضغط الغرفة نحو الصفر: فُقد الاحتواء.'),
+    ],
+  },
+  {
+    id: 'motionFailure',
+    index: 11,
+    name: { en: 'Motion sensor failure', ar: 'عطل حساس الحركة' },
+    summary: { en: 'The occupancy sensor stops giving a signal.', ar: 'يتوقف حساس الإشغال عن إعطاء إشارة.' },
+    expect: { en: 'Occupancy becomes unknown → treated as occupied (fail-safe). Ventilation is not reduced.', ar: 'يصبح الإشغال مجهولاً ← يُعامل كمشغول (آمن عند الفشل). لا تُخفَّض التهوية.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      e(40, 'Motion sensor fails (no signal). The reading is shown as OFFLINE, never as "no motion".', 'يتعطل حساس الحركة (لا إشارة). تُعرض القراءة «غير متصل» وليس «لا حركة».', { sensorFault: { motion: 'failed' } }),
+      e(70, 'The person leaves — but the controller cannot know that. It keeps occupied ventilation rather than assume an empty room.', 'يغادر الشخص — لكن المتحكم لا يستطيع معرفة ذلك، فيُبقي تهوية الإشغال بدل افتراض غرفة فارغة.', { set: { occupants: 0 } }),
+    ],
+  },
+  {
+    id: 'pressureSensorFailure',
+    index: 12,
+    name: { en: 'Pressure sensor failure', ar: 'عطل حساس الضغط' },
+    summary: { en: 'The room ΔP transmitter freezes at its last value.', ar: 'يتجمّد مرسل فرق ضغط الغرفة عند آخر قيمة.' },
+    expect: { en: 'A plausible but stale value is detected, marked UNVERIFIED, and containment can no longer be proven → fault.', ar: 'تُكتشف قيمة معقولة لكنها قديمة، وتوسم «غير مُتحقق»، ولا يمكن إثبات الاحتواء ← عطل.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      startCrusher(),
+      e(80, 'Room ΔP transmitter freezes. The number still looks normal — which is exactly why stale-data detection matters.', 'يتجمّد مرسل فرق ضغط الغرفة. الرقم ما زال يبدو طبيعياً — ولهذا تحديداً يهم كشف البيانات القديمة.', { sensorFault: { roomDp: 'frozen' } }),
+      e(92, 'No fresh sample within the stale timeout → reading marked UNVERIFIED → critical sensor alarm → permission removed.', 'لا عيّنة جديدة ضمن مهلة التقادم ← القراءة «غير مُتحقق» ← إنذار حساس حرج ← يُسحب الإذن.'),
+    ],
+  },
+  {
+    id: 'emergency',
+    index: 13,
+    name: { en: 'Simulated emergency event', ar: 'حدث طوارئ محاكى' },
+    summary: { en: 'An external emergency input is raised during crushing.', ar: 'يُفعَّل مدخل طوارئ خارجي أثناء التكسير.' },
+    expect: { en: 'High-level alarm and process inhibit only. No shutdown sequence is prescribed.', ar: 'إنذار عالي المستوى ومنع للعملية فقط. لا يُحدَّد تسلسل إيقاف.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      startCrusher(),
+      e(80, 'Emergency input raised. The simulator demonstrates the CONCEPT only: highest-priority alarm and crusher inhibit. The ventilation command is simply held — what a real system must do with ventilation in a fire or explosion event needs an engineered cause-and-effect matrix, a hazard assessment and qualified approval.', 'تفعيل مدخل الطوارئ. يوضح المحاكي المفهوم فقط: إنذار بأعلى أولوية ومنع الكسارة. يُحتفظ بأمر التهوية كما هو — ما يجب أن يفعله نظام حقيقي بالتهوية عند حريق أو انفجار يتطلب مصفوفة سبب-ونتيجة هندسية وتقييم مخاطر واعتماداً مؤهلاً.', { set: { emergency: true } }),
+      e(150, 'Emergency input released. The alarm stays latched: use "Acknowledge all" and then "Reset" yourself to see the recovery checks.', 'تحرير مدخل الطوارئ. يبقى الإنذار مثبَّتاً: استخدم «إقرار الكل» ثم «إعادة الضبط» بنفسك لمشاهدة فحوص الاستعادة.', { set: { emergency: false, crusherRequest: false } }),
+    ],
+  },
+  {
+    id: 'recovery',
+    index: 14,
+    name: { en: 'Fault resolution & recovery', ar: 'حل العطل والاستعادة المضبوطة' },
+    summary: { en: 'Fan failure, repair, acknowledge, reset, recovery checks, restart.', ar: 'عطل مروحة، إصلاح، إقرار، إعادة ضبط، فحوص استعادة، ثم إعادة تشغيل.' },
+    expect: { en: 'Acknowledge alone changes nothing. Reset works only after the cause is gone. Recovery checks run before normal operation.', ar: 'الإقرار وحده لا يغيّر شيئاً. إعادة الضبط تعمل فقط بعد زوال السبب. تُجرى فحوص الاستعادة قبل التشغيل الطبيعي.' },
+    events: [
+      e(0, 'System starts.', 'بدء النظام.'),
+      enter(),
+      startCrusher(),
+      e(70, 'Fan fails → fault.', 'تعطل المروحة ← عطل.', { set: { fanFault: true } }),
+      e(100, 'Operator acknowledges the alarms. They stay ACTIVE: acknowledging means "I have seen it", not "it is fixed".', 'المشغّل يقرّ بالإنذارات. تبقى فعّالة: الإقرار يعني «رأيته» لا «أُصلح».', { command: { type: 'ackAll' } }),
+      e(110, 'Operator tries Reset while the fan is still failed → nothing clears.', 'المشغّل يحاول إعادة الضبط والمروحة ما زالت معطلة ← لا يُزال شيء.', { command: { type: 'reset' } }),
+      e(125, 'Operator withdraws the crusher start request (required before any new start).', 'المشغّل يسحب طلب تشغيل الكسارة (مطلوب قبل أي تشغيل جديد).', { set: { crusherRequest: false } }),
+      e(140, 'Fan repaired (simulated). Airflow returns but the fault stays latched.', 'إصلاح المروحة (محاكاة). يعود التدفق لكن يبقى العطل مثبَّتاً.', { set: { fanFault: false }, command: { type: 'log', component: 'fan', action: 'Fan repaired (simulated)' } }),
+      e(175, 'Acknowledge again (new alarms appeared), then Reset. Cause gone + acknowledged + reset → alarms clear → Recovery pending.', 'إقرار مجدداً (ظهرت إنذارات جديدة) ثم إعادة ضبط. زال السبب + إقرار + إعادة ضبط ← تزول الإنذارات ← استعادة قيد الانتظار.', { command: { type: 'ackAll' } }),
+      e(176, 'Reset requested.', 'طُلبت إعادة الضبط.', { command: { type: 'reset' } }),
+      e(195, 'Recovery checks passed (airflow, pressure, fan feedback stable) → normal operation.', 'نجحت فحوص الاستعادة (استقرار التدفق والضغط وتغذية المروحة) ← تشغيل طبيعي.'),
+      e(215, 'New crusher start request → pre-start proving runs again from the beginning.', 'طلب تشغيل جديد للكسارة ← يُعاد إثبات ما قبل التشغيل من البداية.', { set: { crusherRequest: true } }),
+    ],
+  },
+];
+
+export const FREE_SCENARIO: Scenario = {
+  id: 'free',
+  index: 0,
+  name: { en: 'Free experimentation', ar: 'تجربة حرة' },
+  summary: { en: 'No script. Drive every input yourself.', ar: 'بلا سيناريو. تحكّم بكل المدخلات بنفسك.' },
+  expect: { en: 'Whatever the model says.', ar: 'ما يقوله النموذج.' },
+  events: [],
+};
+
+export const SCENARIO_BY_ID: Record<string, Scenario> = Object.fromEntries([FREE_SCENARIO, ...SCENARIOS].map((s) => [s.id, s]));
