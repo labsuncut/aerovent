@@ -5,6 +5,8 @@ Smart Hybrid Ventilation System — industrial monitoring, control and engineeri
 **Educational simulation.** Not connected to any equipment. Not a certified safety controller. No compliance claim.
 All values come from a simplified model with assumed inputs; see the Limitations page in the app.
 
+Live: https://labsuncut.github.io/aerovent/
+
 ## Run
 
 ```bash

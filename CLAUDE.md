@@ -6,7 +6,7 @@ It is not connected to equipment, is not a safety controller and makes no compli
 
 ## Status
 - Created: 2026-12-04
-- Stage: idea → scaffolded → prototype → **working** → deployed
+- Stage: idea → scaffolded → prototype → working → **deployed**
 
 ## Stack
 - Vite 8 + React 19 + TypeScript (strict, `noUncheckedIndexedAccess`)
@@ -21,6 +21,7 @@ It is not connected to equipment, is not a safety controller and makes no compli
 - UI tests: `npm run test:e2e` (starts the dev server itself; needs Google Chrome installed)
 - Typecheck: `npm run typecheck`
 - Build: `npm run build`
+- Deploy: push to `main` → GitHub Actions (`.github/workflows/deploy.yml`) tests, builds and publishes to GitHub Pages: https://labsuncut.github.io/aerovent/
 
 ## Structure
 - `src/types/` — shared domain types
@@ -45,4 +46,3 @@ It is not connected to equipment, is not a safety controller and makes no compli
 - [ ] Weezy review of the working build
 - [ ] Translate the Workbench registers and Limitations page to Arabic (currently English with a notice)
 - [ ] Replace placeholder economics (tariff, capital cost) with real figures if available
-- [ ] Optional: deploy as a static site (needs approval)

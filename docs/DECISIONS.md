@@ -5,6 +5,11 @@ Format: **what** we decided, **why**, and **what we gave up**.
 
 ---
 
+## 2026-12-04 — Public repo, deployed on GitHub Pages
+- **Decision:** Repository made public and deployed as a static site through a GitHub Actions workflow on every push to `main`. Vite `base: './'` so assets resolve under `/aerovent/`.
+- **Why:** Weezy wanted a link a friend can open with nothing to install. Pages is free for public repos and needs no extra account.
+- **Gave up:** Privacy of the code. Commit emails were switched to the GitHub noreply address first.
+
 ## 2026-12-04 — Registers kept in English
 - **Decision:** The interface is bilingual (English / Arabic, RTL). The Workbench registers and Limitations page stay in English, with a notice in Arabic mode.
 - **Why:** They are long reference texts; a careless translation of engineering caveats is worse than none.
