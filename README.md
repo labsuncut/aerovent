@@ -22,6 +22,16 @@ npm run test:e2e # UI tests (Playwright, uses installed Google Chrome)
 npm run build    # typecheck + production build
 ```
 
+## MATLAB
+
+The engineering engine is also available as MATLAB code in [`matlab/`](matlab/README.md), with a check script that compares MATLAB against the web application.
+
+```matlab
+unzip('https://github.com/labsuncut/aerovent/archive/refs/heads/main.zip')
+cd aerovent-main/matlab
+aerovent_check
+```
+
 ## What is inside
 
 - **Overview** — operating mode with the controller's reason, isometric digital twin, 12 KPIs, trends, active alarms.

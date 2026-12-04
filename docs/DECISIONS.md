@@ -5,6 +5,11 @@ Format: **what** we decided, **why**, and **what we gave up**.
 
 ---
 
+## 2026-12-04 — MATLAB port of the engine, checked against a golden reference
+- **Decision:** Keep the web application in TypeScript and add a MATLAB port of the engineering engine in `matlab/` (parameters, formulas, plant, sensors, controller, alarms, energy). `aerovent_check.m` compares MATLAB with numbers the TypeScript engine writes to `matlab/aerovent_reference.csv`; a Vitest test fails if that file drifts from the engine.
+- **Why:** A reviewer wants to run and check the calculations in MATLAB, which cannot run TypeScript. A golden reference lets MATLAB do the checking without trusting either copy by eye.
+- **Gave up:** A single source of truth: the model now exists twice and both copies must be changed together. The user interface, alarm log records, reason texts and remaining-filter-life estimate are not ported.
+
 ## 2026-12-04 — Public repo, deployed on GitHub Pages
 - **Decision:** Repository made public and deployed as a static site through a GitHub Actions workflow on every push to `main`. Vite `base: './'` so assets resolve under `/aerovent/`.
 - **Why:** Weezy wanted a link a friend can open with nothing to install. Pages is free for public repos and needs no extra account.

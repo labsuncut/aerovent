@@ -32,6 +32,7 @@ It is not connected to equipment, is not a safety controller and makes no compli
 - `src/components/` — `dashboard`, `laboratory` (digital twin), `controls` (scenario lab), `analytics` (energy), `monitoring` (maintenance), `alarms`, `workbench`, `common`
 - `src/localization/` — English / Arabic strings; RTL handled in CSS with logical properties
 - `src/tests/` — Vitest; `e2e/` — Playwright
+- `matlab/` — MATLAB port of the engine (`aerovent_config`, `aerovent_physics`, `aerovent_run`), check script `aerovent_check.m`, demo, and `aerovent_reference.csv` written by `src/tests/matlabReference.test.ts`
 
 ## Conventions
 - Engineering code is pure and deterministic: fixed 0.5 s timestep, seeded RNG held in state. UI never computes physics.
@@ -40,6 +41,7 @@ It is not connected to equipment, is not a safety controller and makes no compli
 - Never preset a result (e.g. energy saving). Results come from the model run.
 - Do not add text that claims compliance with ASHRAE, OSHA, ATEX, ISO 14001, IP67 or IE3.
 - Do not copy personal details from the source document into the app.
+- An engine change must also be made in `matlab/*.m`; regenerate the reference with `UPDATE_MATLAB_REF=1 npm test` and re-run `aerovent_check` in MATLAB.
 - Record significant technical decisions in `docs/DECISIONS.md`. Commit at each working milestone.
 
 ## Current focus / next steps
