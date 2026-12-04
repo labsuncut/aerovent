@@ -1,10 +1,33 @@
-# aerovent
+# AEROVENT
 
-Smart hybrid ventilation system — industrial monitoring, control and engineering simulation platform (educational simulator, not a safety controller).
+Smart Hybrid Ventilation System — industrial monitoring, control and engineering simulation platform.
 
-## Getting started
+**Educational simulation.** Not connected to any equipment. Not a certified safety controller. No compliance claim.
+All values come from a simplified model with assumed inputs; see the Limitations page in the app.
+
+## Run
 
 ```bash
-cp .env.example .env   # then fill in values
-# install & run commands: see CLAUDE.md
+npm install
+npm run dev      # http://localhost:5183
 ```
+
+## Test
+
+```bash
+npm test         # engine unit tests (Vitest)
+npm run test:e2e # UI tests (Playwright, uses installed Google Chrome)
+npm run build    # typecheck + production build
+```
+
+## What is inside
+
+- **Overview** — operating mode with the controller's reason, isometric digital twin, 12 KPIs, trends, active alarms.
+- **Scenario Lab** — 14 scripted scenarios with narration, manual demonstration inputs, sensor fault injection, state timeline.
+- **Energy** — demand-responsive vs constant-speed baseline, annual projection, payback, life-cycle cost.
+- **Maintenance** — filter loading, time-to-threshold estimate, fan, sensor availability, diagnostics.
+- **Alarms** — full alarm history, filters, acknowledge / reset, CSV export (marked as simulated).
+- **Workbench** — calculators, architecture, state machine, fishbone, risk register, traceability, assumptions and source discrepancies, project schedule.
+- **Limitations** — what the model leaves out and what a real system needs.
+
+English and Arabic (right-to-left). See `CLAUDE.md` for structure and `docs/DECISIONS.md` for design decisions.
