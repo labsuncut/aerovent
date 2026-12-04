@@ -1,0 +1,17 @@
+# Secrets (also covered globally — repeated here so the repo is safe on any machine)
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+.claude/settings.local.json
+
+# Node
+node_modules/
+dist/
+build/
+.next/
+.vercel/
+*.log
+coverage/
